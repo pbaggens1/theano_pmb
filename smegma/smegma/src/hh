@@ -1,0 +1,3 @@
+INCLUDES="-I../../magma-2.5.2/control -I../../magma-2.5.2/include -I../include"
+/usr/local/cuda-10.2/bin/nvcc --ptxas-options=-v  --compiler-options '-fPIC -m64 -O3' -m64 -O3  -DNDEBUG -DMAGMA_NOAFFINITY -DBATCH_DISABLE_CHECKING  -DMIN_CUDA_ARCH=300 -I/usr/local/cuda/include $INCLUDES -DADD_ -c -o dinv_nl.o --shared dinv_nl.cu
+

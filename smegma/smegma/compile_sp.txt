@@ -1,0 +1,15 @@
+INCLUDES="-I../magma-2.5.2/control -I../magma-2.5.2/include -I./include -I/home/paul.baggenstoss/software/cuda/cutlass-master/include"
+# for MAGMA
+#g++ -m64 -O3 -fPIC -fopenmp -DNDEBUG -DADD_ -Wall -Wshadow -DMAGMA_NOAFFINITY -DBATCH_DISABLE_CHECKING -pedantic -Wno-long-long -std=c++11 -DHAVE_CUBLAS -DMIN_CUDA_ARCH=300 -I/usr/local/cuda/include $INCLUDES -c -o src/spotrf_gpu.o src/spotrf_gpu.cpp
+
+/usr/local/cuda-10.2/bin/nvcc --ptxas-options=-v  --compiler-options '-fPIC -m64 -O3' -m64 -O3  -DNDEBUG -DMAGMA_NOAFFINITY -DBATCH_DISABLE_CHECKING  -DMIN_CUDA_ARCH=300 -I/usr/local/cuda/include $INCLUDES -DADD_  -c -o src/dsp_exp.o --shared src/dsp_exp.cu
+
+# add -rdc=true  for cublas
+/usr/local/cuda-10.2/bin/nvcc --ptxas-options=-v  --compiler-options '-fPIC -m64 -O3' -m64 -O3  -DNDEBUG -DMAGMA_NOAFFINITY -DBATCH_DISABLE_CHECKING  -DMIN_CUDA_ARCH=300 -I/usr/local/cuda/include $INCLUDES -DADD_  -c  -o src/ssp_exp.o --shared src/ssp_exp.cu
+
+g++ -m64     -fPIC -fopenmp -shared -o lib/libsmegma.so src/dar2rc.o src/dchol_solv.o src/diir.o src/dlevinson.o \
+	src/dtoep_solv.o src/dtri_solv.o src/sar2rc.o src/schol_solv.o src/siir.o src/slevinson.o src/spotrf_gpu_batch.o \
+       src/sbatched_dot.o src/dbatched_dot.o  src/dtggen.o  src/stggen.o src/dinv_nl.o  src/sinv_nl.o \
+	 src/dpotrf_gpu_batch.o src/stoep_solv.o src/stri_solv.o src/ssp_exp.o src/dsp_exp.o -L/usr/local/cuda/lib -lstdc++ -lm \
+   -L/usr/local/cuda-10.2/targets/x86_64-linux/lib -lcublas -lcusparse -lcudart -lcudadevrt -lcusolver
+
