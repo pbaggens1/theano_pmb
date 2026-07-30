@@ -49,12 +49,12 @@ except (ImportError, OSError):
 
 # PMB added:
 #try:
-#    from . import smegma
-#    _has_smegma = True
+#    from . import pbgpu
+#    _has_pbgpu = True
 #    print('PMB: Imported SMEGMA in skcuda.misc')
 #except (ImportError, OSError):
-#    print('Did not import smegma libs')
-#    _has_smegma = False
+#    print('Did not import pbgpu libs')
+#    _has_pbgpu = False
 
 isdoubletype = lambda x : True if x == np.float64 or \
                x == np.complex128 else False
@@ -190,8 +190,8 @@ def init(allocator=drv.mem_alloc):
     if _has_magma:
         magma.magma_init()
     # PMB added:
-    #if _has_smegma:
-    #    smegma.smegma_init()
+    #if _has_pbgpu:
+    #    pbgpu.pbgpu_init()
 
     global _global_cusolver_handle
     if not _global_cusolver_handle:
@@ -231,8 +231,8 @@ def shutdown():
     if _has_magma:
         magma.magma_finalize()
     # PMB added
-    #if _has_smegma:
-    #    smegma.smegma_finalize()
+    #if _has_pbgpu:
+    #    pbgpu.pbgpu_finalize()
     if _has_cula:
         cula.culaShutdown()
 
