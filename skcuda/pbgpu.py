@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 
 """
-Python interface to SMEGMA toolkit.
+Python interface to PBGPU toolkit.
 """
 
 from __future__ import absolute_import, division, print_function
@@ -14,7 +14,7 @@ import numpy as np
 from . import cuda
 from . import misc
 
-# Load SMEGMA library:
+# Load PBGPU library:
 if 'linux' in sys.platform:
     #_libpbgpu_libname_list = ['/home/paul.baggenstoss/software/pbgpu/lib/libpbgpu.so']
     _libpbgpu_libname_list = ['libpbgpu.so']
@@ -39,12 +39,12 @@ if _load_err:
 
 c_int_type = ctypes.c_longlong
 
-# Exceptions corresponding to various SMEGMA errors:
+# Exceptions corresponding to various PBGPU errors:
 # _libpbgpu.pbgpu_strerror.restype = ctypes.c_char_p
 #_libpbgpu.pbgpu_strerror.argtypes = [c_int_type]
 def pbgpu_strerror(error):
     """
-    Return string corresponding to specified SMEGMA error code.
+    Return string corresponding to specified PBGPU error code.
     """
     if error != 0:
          rval = 'pbgpu error ' + str(error)
@@ -52,21 +52,21 @@ def pbgpu_strerror(error):
          rval = 'zero error'
     return rval
 
-class SmegmaError(Exception):
+class PbgpuError(Exception):
     def __init__(self, status, info=None):
         self._status = status
         self._info = info
         errstr = "%s (Code: %d)" % (pbgpu_strerror(status), status)
-        super(SmegmaError,self).__init__(errstr)
+        super(PbgpuError,self).__init__(errstr)
 
 
 def pbgpuCheckStatus(status):
     """
-    Raise an exception corresponding to the specified SMEGMA status code.
+    Raise an exception corresponding to the specified PBGPU status code.
     """
 
     if status != 0:
-        raise SmegmaError(status)
+        raise PbgpuError(status)
 
 # Utility functions:
 #_libpbgpu.pbgpu_version.argtypes = [ctypes.c_void_p,
@@ -74,7 +74,7 @@ def pbgpuCheckStatus(status):
 
 def pbgpu_version():
     """
-    Get SMEGMA version.
+    Get PBGPU version.
     """
     majv = c_int_type()
     minv = c_int_type()
@@ -87,12 +87,12 @@ def pbgpu_version():
     return (majv.value, minv.value, micv.value)
 def pbgpu_init():
     """
-    Initialize SMEGMA.
+    Initialize PBGPU.
     """
 
 def pbgpu_finalize():
     """
-    Finalize SMEGMA.
+    Finalize PBGPU.
     """
 
     ret_val = 0
@@ -106,19 +106,19 @@ def pbgpu_getdevice_arch():
 
 def pbgpu_getdevice():
     """
-    Get current device used by SMEGMA.
+    Get current device used by PBGPU.
     """
     return 'gpu'
 
 def pbgpu_setdevice(dev):
     """
-    Get current device used by SMEGMA.
+    Get current device used by PBGPU.
     """
     do_nothing = 0
 
 def pbgpu_device_sync():
     """
-    Synchronize device used by SMEGMA.
+    Synchronize device used by PBGPU.
     """
     do_nothing = 0
 
