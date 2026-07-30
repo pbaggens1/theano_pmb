@@ -36,6 +36,14 @@ try:
 except Exception:
     skcuda_available = False
 
+# PMB added this helper function:
+def _fft_dtypes(dtype):
+    if dtype == "float32":
+        return np.float32, np.complex64
+    elif dtype == "float64":
+        return np.float64, np.complex128
+    else:
+        raise TypeError("Unsupported dtype %s" % dtype)
 
 class CuRFFTOp(Op):
 
@@ -43,8 +51,11 @@ class CuRFFTOp(Op):
 
     def output_type(self, inp):
         # add one extra dim for real/imag
+        dtype = inp.dtype   # PMB added
+        assert dtype in ("float32", "float64")   # PMB added
         return GpuArrayType(
-            inp.dtype,
+            #inp.dtype, # PMB changed
+            dtype,
             broadcastable=[False] * (inp.type.ndim + 1),
             context_name=inp.type.context_name,
         )
@@ -73,7 +84,8 @@ class CuRFFTOp(Op):
             s = inp.shape[1:]
         s = tt.as_tensor_variable(s)
 
-        assert inp.dtype == "float32"
+        #assert inp.dtype == "float32"  PMB
+        assert inp.dtype in ("float32", "float64")
         assert s.ndim == 1
         assert s.dtype in tt.integer_dtypes
 
@@ -112,8 +124,14 @@ class CuRFFTOp(Op):
             # only allocate if there is no previous allocation of the
             # right size.
             if z[0] is None or z[0].shape != output_shape:
+                # PMB
+                #z[0] = pygpu.zeros(
+                #    output_shape, context=inputs[0][0].context, dtype="float32"
+                #)
                 z[0] = pygpu.zeros(
-                    output_shape, context=inputs[0][0].context, dtype="float32"
+                    output_shape,
+                    context=inputs[0][0].context,
+                    dtype=inputs[0][0].dtype,
                 )
 
             input_pycuda = inputs[0][0]
@@ -127,8 +145,17 @@ class CuRFFTOp(Op):
                 # only initialise plan if necessary
                 if plan[0] is None or plan_input_shape[0] != input_shape:
                     plan_input_shape[0] = input_shape
+                    # PMB changed:
+                    #plan[0] = fft.Plan(
+                    #    s, np.float32, np.complex64, batch=input_shape[0]
+                    #)
+                    # PMB to:
+                    real_dtype, complex_dtype = _fft_dtypes(inputs[0][0].dtype) # PMB
                     plan[0] = fft.Plan(
-                        s, np.float32, np.complex64, batch=input_shape[0]
+                        s,
+                        real_dtype,
+                        complex_dtype,
+                        batch=input_shape[0],
                     )
 
                 # Sync GPU variables before computation
@@ -205,7 +232,8 @@ class CuIRFFTOp(Op):
             s = tt.set_subtensor(s[-1], (s[-1] - 1) * 2)
         s = tt.as_tensor_variable(s)
 
-        assert inp.dtype == "float32"
+        #assert inp.dtype == "float32" # PMB
+        assert inp.dtype  in ("float32", "float64")
         assert s.ndim == 1
 
         return theano.Apply(self, [inp, s], [self.output_type(inp)()])
@@ -241,8 +269,15 @@ class CuIRFFTOp(Op):
             # only allocate if there is no previous allocation of the
             # right size.
             if z[0] is None or z[0].shape != output_shape:
+                # PMB changed:
+                #z[0] = pygpu.zeros(
+                #    output_shape, context=inputs[0][0].context, dtype="float32"
+                #)
+                # PMB to:
                 z[0] = pygpu.zeros(
-                    output_shape, context=inputs[0][0].context, dtype="float32"
+                    output_shape,
+                    context=inputs[0][0].context,
+                    dtype=inputs[0][0].dtype,
                 )
 
             input_pycuda = inputs[0][0]
@@ -255,8 +290,13 @@ class CuIRFFTOp(Op):
                 # only initialise plan if necessary
                 if plan[0] is None or plan_input_shape[0] != input_shape:
                     plan_input_shape[0] = input_shape
-                    plan[0] = fft.Plan(
-                        s, np.complex64, np.float32, batch=output_shape[0]
+                    # PMB changed:
+                    #plan[0] = fft.Plan(
+                    #    s, np.complex64, np.float32, batch=output_shape[0]
+                    #)
+                    # PMB to:
+                    real_dtype, complex_dtype = _fft_dtypes(inputs[0][0].dtype)
+                    plan[0] = fft.Plan( s, complex_dtype, real_dtype, batch=output_shape[0],
                     )
 
                 # Sync GPU variables before computation
@@ -329,7 +369,8 @@ def curfft(inp, norm=None):
     cond_norm = _unitary(norm)
     scaling = 1
     if cond_norm == "ortho":
-        scaling = tt.sqrt(s.prod().astype("float32"))
+        # scaling = tt.sqrt(s.prod().astype("float32")) PMB
+        scaling = tt.sqrt(s.prod().astype(inp.dtype))
 
     return curfft_op(inp, s) / scaling
 
@@ -375,9 +416,11 @@ def cuirfft(inp, norm=None, is_odd=False):
     cond_norm = _unitary(norm)
     scaling = 1
     if cond_norm is None:
-        scaling = s.prod().astype("float32")
+        #scaling = s.prod().astype("float32") PMB
+        scaling = s.prod().astype(inp.dtype)
     elif cond_norm == "ortho":
-        scaling = tt.sqrt(s.prod().astype("float32"))
+        #scaling = tt.sqrt(s.prod().astype("float32")) PMB
+        scaling = tt.sqrt(s.prod().astype(inp.dtype))
 
     return cuirfft_op(inp, s) / scaling
 
