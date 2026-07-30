@@ -108,19 +108,19 @@ Apparently I have cuda libraries installed twice.  This will select the one inst
 there may also be issues with your system's c-compiler gcc and g++.
 It may be necessary to install different versions using devtoolset.
 
-5. Install SMEGMA.
+5. Install PBGPU.
 
-    SMEGMA is a library of custom coded routines in native CUDA for parallel GPU.
-    It is called "SMEGMA" because it was originally modified from MAGMA, so is a 
-    "cheesy" version of MAGMA #:^).  Because MAGMA was originally imported as a "skcuda" 
-    sub-module (import skcuda.magma), this is how smegma is imported, i.e. as 
-    "import skcuda.smegma".  Currently, it is completely separate from MAGMA, except 
+    PBGPU is a library of custom coded routines in native CUDA for parallel GPU based on MAGMA.
+    Because MAGMA was originally imported as a "skcuda" 
+    sub-module (import skcuda.magma), this is how pbgpu is imported, i.e. as 
+    "import skcuda.pbgpu".  Currently, it is completely separate from MAGMA, except 
     for a few header files.
     
 
-a.  unpack the smegma archive. There should be sub-directories including "lib", "src" and "include"
+a.  unpack the pbgpu archive. There should be sub-directories including "lib", "src" and "include"
     also install the magma-2.5.2/ directory. That also has sub-directories including "lib", and "include"
     Only the include files from that will be needed.  
+    update: appears that some .h files in magma-2.5.2/control/ are also needed
 
 b.  In the main directory, there is a script "compile_gpu_cuda12.sh" which should be executed
     to do all the compilation and linking.  You may need to change some paths...
@@ -129,10 +129,10 @@ b.  In the main directory, there is a script "compile_gpu_cuda12.sh" which shoul
 
     If all goes well, you should produce the file 
 
-    lib/libsmegma.so
+    lib/libpbgpu.so
 
-c.  Copy the file libsmegma.so to magma-2.5.2/lib/
-    Copy include/smegma*.h to magma-2.5.2/include/
+c.  Copy the file libpbgpu.so to magma-2.5.2/lib/
+    Copy include/pbgpu*.h to magma-2.5.2/include/
 
 d.  Make sure that the THEANO config variables are set to find
     these include files and libraries:
@@ -143,7 +143,7 @@ d.  Make sure that the THEANO config variables are set to find
 6. Update scikit-cuda (skcuda), pycuda, pygpu.  This is done simply be overwriting
   the files with the ones in the sub-directories skcuda, pycuda, pygpu.
   There are fixes that are needed to operate with latest Numpy.
-  Note that an extra file smegma.py is in skcuda, which allows "import skcuda.smegma"
+  Note that an extra file pbgpu.py is in skcuda, which allows "import skcuda.pbgpu"
 
 7.  scan_perform.c
 
