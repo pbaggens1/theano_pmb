@@ -1,11 +1,13 @@
-Theano is no longer officially maintained. Theano has been forked to Pytensor, 
-which continues to be maintained, but the Gpuarray backend for Theano was removed, 
-and GPU support for Pytensor was moved to Jax.  I personally don't like it 
-and I have invested much time and effort into GPU libraries for Theano. 
-Therefore, I continued to maintain Theano.  I fixed only what needed to
-be fixed so that it works. Perhaps someone with more software experience can
-make these changes in a more professional manner.  It still works perfectly
-and supports all the newer libraries like Numpy, Python, etc.  
+Theano is no longer officially maintained. Theano has been forked to Theano-PyMC , 
+Aesara, and Pytensor. Pytensor continues to be maintained, but the Gpuarray backend 
+for Theano was removed, and GPU support for Pytensor was moved to Jax.  I personally 
+don't like it and I have invested much time and effort into GPU libraries for Theano. 
+Therefore, I continued to maintain Theano.  
+
+I took Theano-PyMC commit from November 2020, and I fixed only what needed to
+be fixed so that it works.  It still works perfectly and supports all the newer 
+libraries like Numpy, Python, etc.  I ran it recently through Claude-AI
+and found some more bugs.   
 
 Theano is a great framework, and I hope this will extend its life.
 
