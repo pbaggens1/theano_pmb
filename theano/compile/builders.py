@@ -711,6 +711,12 @@ class OpFromGraph(Op):
     def L_op(self, inputs, outputs, output_grads):
         if not self._lop_op_is_cached:
             self._recompute_lop_op()
+        # CLAUDE (2026-12-14): gradients of outputs not used by the cost arrive as DisconnectedType;
+        # the inner lop op needs tensors, so pass zeros instead (as in Aesara/PyTensor).
+        output_grads = [
+            out.zeros_like() if isinstance(g.type, DisconnectedType) else g
+            for out, g in zip(outputs, output_grads)
+        ]
         inps = list(inputs) + list(outputs) + list(output_grads)
         ret_ofg_l = self._lop_op(*inps, return_list=True)
         ret_l = [
@@ -761,7 +767,8 @@ class OpFromGraph(Op):
 
         lop_op = self.get_lop_op()
         cpmat_grad = io_connection_pattern(
-            lop_op.local_inputs[inp_len:], lop_op.local_outputs
+            # CLAUDE (2026-12-14): rows are the output grads (lop inputs = inputs + outputs + output_grads)
+            lop_op.local_inputs[inp_len + out_len :], lop_op.local_outputs
         )
 
         # cpmat_self |= cpmat_grad.T
