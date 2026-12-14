@@ -1,0 +1,6 @@
+*.pyc
+.gitignore
+.LICENSE
+HOWTO.txt
+__pycache__/
+*.pyc
