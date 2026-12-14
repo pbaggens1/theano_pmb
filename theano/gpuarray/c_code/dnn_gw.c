@@ -276,17 +276,31 @@ APPLY_SPECIFIC(conv_gw)(PyGpuArrayObject *input, PyGpuArrayObject *output,
         #ifdef DEBUG_TIMING
         timer.start();
         #endif
-        #if CUDAVERSION > 10
-	    // PMB
-	    #define CUDNN_CONVOLUTION_BWD_FILTER_SPECIFY_WORKSPACE_LIMIT 2
-	    cudnnConvolutionBwdFilterAlgoPerf_t ta;
-	    int alg_cnt;
-            err = cudnnGetConvolutionBackwardFilterAlgorithm_v7(
+        // PMB / PMB-review: cuDNN 8 removed cudnnGetConvolutionBackwardFilterAlgorithm.
+        // The _v7 replacement returns the algorithms sorted by expected speed,
+        // but ignores the workspace limit the old call enforced, so take the
+        // fastest one that succeeds and fits in maxfree. Keyed on the cuDNN
+        // version (not the CUDA version), so no -DCUDAVERSION flag is needed.
+#if CUDNN_MAJOR >= 8
+        {
+          cudnnConvolutionBwdFilterAlgoPerf_t perf_results[CUDNN_CONVOLUTION_BWD_FILTER_ALGO_COUNT];
+          int n_returned = 0;
+          err = cudnnGetConvolutionBackwardFilterAlgorithm_v7(
               params->handle, APPLY_SPECIFIC(input), APPLY_SPECIFIC(output),
               desc, APPLY_SPECIFIC(kerns),
-              CUDNN_CONVOLUTION_BWD_FILTER_SPECIFY_WORKSPACE_LIMIT, &alg_cnt, &ta);
-	      algo=ta.algo;
-	#else
+              CUDNN_CONVOLUTION_BWD_FILTER_ALGO_COUNT, &n_returned, perf_results);
+          if (err == CUDNN_STATUS_SUCCESS) {
+            algo = CUDNN_CONVOLUTION_BWD_FILTER_ALGO_0;  // fallback: needs no workspace
+            for (int i = 0; i < n_returned; i++) {
+              if (perf_results[i].status == CUDNN_STATUS_SUCCESS &&
+                  perf_results[i].memory <= maxfree) {
+                algo = perf_results[i].algo;
+                break;
+              }
+            }
+          }
+        }
+#else
             err = cudnnGetConvolutionBackwardFilterAlgorithm(
               params->handle, APPLY_SPECIFIC(input), APPLY_SPECIFIC(output),
               desc, APPLY_SPECIFIC(kerns),

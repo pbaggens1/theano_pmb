@@ -92,7 +92,7 @@ class ConvolutionIndices(Op):
         else:
             s = 1
         outshp = np.int64(
-            np.ceil((inshp[1:] + s * kshp - s * 1) / np.array([dy, dx], dtype="float32"))  # PMB changed float to float32
+            np.ceil((inshp[1:] + s * kshp - s * 1) / np.array([dy, dx], dtype="float64"))  # PMB / PMB-review: "float" was fine; float64 keeps full precision
         )
         if any(outshp <= 0):
             err = (

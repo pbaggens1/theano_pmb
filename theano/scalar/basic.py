@@ -2195,7 +2195,10 @@ class Mod(BinaryScalarOp):
     )
 
     def impl(self, x, y):
-        if isinstance(x, complex) or isinstance(y, complex): # PMB changed np.complex to complex
+        # PMB-review: 'complex' is the Theano Complex op in this module; use builtin_complex
+        if isinstance(x, (builtin_complex, np.complexfloating)) or isinstance(
+            y, (builtin_complex, np.complexfloating)
+        ):
             raise self.complex_error
         return x % y
 
@@ -2484,12 +2487,9 @@ class Cast(UnaryScalarOp):
             raise TypeError(o_type)
         super().__init__(specific_out(o_type), name=name)
         self.o_type = o_type
-        # PMB changed this
-        #self.ctor = getattr(np, o_type.dtype)
-        if o_type.dtype=='bool':  # PMB added for numpy > 1.23.5 
-             self.ctor = np.bool_  # PMB added for numpy > 1.23.5 
-        else:                     # PMB added for numpy > 1.23.5 
-             self.ctor = getattr(np, o_type.dtype)  # PMB added for numpy > 1.23.5 
+        # PMB / PMB-review: np.dtype(...).type works for every dtype on all
+        # NumPy versions (getattr(np, "bool") failed on NumPy 1.24-1.26).
+        self.ctor = np.dtype(o_type.dtype).type
 
     def __str__(self):
         return f"{self.__class__.__name__}{{{self.o_type.dtype}}}"
@@ -3965,7 +3965,7 @@ class Complex(BinaryScalarOp):
             return [complex64]
 
     def impl(self, x, y):
-        return complex(x, y) # PMB changed np.complex to complex
+        return builtin_complex(x, y)  # PMB / PMB-review: builtin, not the Theano op
 
     def grad(self, inputs, gout):
         (x, y) = inputs
@@ -4005,9 +4005,9 @@ class ComplexFromPolar(BinaryScalarOp):
         x = r * np.cos(theta)
         y = r * np.sin(theta)
         if x.dtype == "float32":
-            return np.complex64(complex(x, y))  # PMB changed np.complex to complex
+            return np.complex64(builtin_complex(x, y))  # PMB / PMB-review
         else:
-            return np.complex128(complex(x, y))  # PMB changed np.complex to complex
+            return np.complex128(builtin_complex(x, y))  # PMB / PMB-review
 
     def grad(self, inputs, gout):
         (r, theta) = inputs

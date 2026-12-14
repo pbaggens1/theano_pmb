@@ -528,12 +528,11 @@ if sys.platform == 'darwin' or sys.platform.startswith('freebsd'):
 
 # Try to find the full compiler path from the name
 if param != "":
-    import distutils.spawn
-    newp = distutils.spawn.find_executable(param)
+    import shutil  # PMB-review: distutils.spawn was removed in Python 3.12
+    newp = shutil.which(param)
     if newp is not None:
         param = newp
     del newp
-    del distutils
 
 # to support path that includes spaces, we need to wrap it with double quotes on Windows
 if param and os.name == 'nt':
@@ -1277,11 +1276,13 @@ def default_blas_ldflags():
     global numpy
     warn_record = []
     try:
-        if (hasattr(np.distutils, '__config__') and
-                np.distutils.__config__):
+        _np_distutils = getattr(np, 'distutils', None)  # gone in Python >= 3.12
+        if (_np_distutils is not None and
+                hasattr(_np_distutils, '__config__') and
+                _np_distutils.__config__):
             # If the old private interface is available use it as it
             # don't print information to the user.
-            blas_info = np.distutils.__config__.blas_opt_info
+            blas_info = _np_distutils.__config__.blas_opt_info
         else:
             # We do this import only here, as in some setup, if we
             # just import theano and exit, with the import at global
@@ -1291,19 +1292,20 @@ def default_blas_ldflags():
             # ignored"
 
             # This happen with Python 2.7.3 |EPD 7.3-1 and numpy 1.8.1
-            # PMB:
-            if sys.version_info <= (3,7):
-                 import numpy.distutils.system_info  # noqa
-
-                 # We need to catch warnings as in some cases NumPy print
-                 # stuff that we don't want the user to see.
-                 # I'm not able to remove all printed stuff
-                 with warnings.catch_warnings(record=True):
-                     numpy.distutils.system_info.system_info.verbosity = 0
-                     blas_info = numpy.distutils.system_info.get_info("blas_opt")
+            # PMB / PMB-review: numpy.distutils exists up to Python 3.11.
+            # Use it when available; otherwise there is no reliable automatic
+            # detection, so return no flags and let the user set blas.ldflags
+            # (e.g. blas.ldflags=-lopenblas or -lmkl_rt).
+            try:
+                import numpy.distutils.system_info  # noqa
+            except ImportError:
+                blas_info = {}
             else:
-                 from threadpoolctl import threadpool_info
-                 blas_info = threadpool_info()[0]
+                # We need to catch warnings as in some cases NumPy print
+                # stuff that we don't want the user to see.
+                with warnings.catch_warnings(record=True):
+                    numpy.distutils.system_info.system_info.verbosity = 0
+                    blas_info = numpy.distutils.system_info.get_info("blas_opt")
 
         # If we are in a EPD installation, mkl is available
         if "EPD" in sys.version:
@@ -1832,7 +1834,7 @@ AddConfigVar("compiledir_format",
 
 def default_compiledirname():
     formatted = theano.config.compiledir_format % compiledir_format_dict
-    safe = re.sub("[\(\)\s,]+", "_", formatted)
+    safe = re.sub(r"[()\s,]+", "_", formatted)
     return safe
 
 

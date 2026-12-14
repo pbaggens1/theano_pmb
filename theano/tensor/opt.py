@@ -7583,7 +7583,7 @@ def local_elemwise_fusion_op(op_class, max_input_fct=lambda node: 32, maker=None
                                     #tmp.tag.test_value = tv.flatten()[0]     # PMB changed this, apparently 'flatten' is no longer 
                                                                               # a procedure for GpuArray type
                                     tv=tv.reshape((int(np.prod(tv.shape)),))  # PMB
-                                    tv=tv[0]                                  # PMB
+                                    tmp.tag.test_value = tv[0]                # PMB-review: was never assigned
                                 else:
                                     _logger.warning(
                                         "Cannot construct a scalar test value"

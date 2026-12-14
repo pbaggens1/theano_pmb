@@ -275,22 +275,22 @@ def _get_cublas_version():
     """
 
     cublas_path = utils.find_lib_path('cublas')
-    return '10' # PMB: this code cannot parse version 10 of the .so filename
     try:
-        print('cublas path=', cublas_path) # PMB
-        major, minor = re.search(r'[\D\.]+\.+(\d+)\.(\d+)',
-                                 utils.get_soname(cublas_path)).groups()
-    except:
+        soname = utils.get_soname(cublas_path)
+        # PMB / PMB-review: CUDA 11+ sonames carry only the major version
+        # (libcublas.so.11, libcublas.so.12), which the original pattern
+        # could not parse. Accept an optional minor version.
+        m = re.search(r'\.so\.(\d+)(?:\.(\d+))?', soname) or \
+            re.search(r'[\D\.]+\.+(\d+)\.(\d+)', soname)
+        major, minor = m.group(1), (m.group(2) or '0')
+    except Exception:
 
         # Create a temporary context to run cublasGetVersion():
-        #warnings.warn('creating CUBLAS context to get version number') # PMB removed
         h = cublasCreate()
         version = cublasGetVersion(h)
-        print('cublas version=', version) # PMB
         cublasDestroy(h)
         return str(version)
     else:
-        #return major.ljust(len(major)+1, '0')+minor.ljust(2, '0')
         return major.ljust(len(major)+1, '0')+minor.ljust(2, '0')
 
 _cublas_version = int(_get_cublas_version())

@@ -287,17 +287,31 @@ APPLY_SPECIFIC(conv_gi)(PyGpuArrayObject *kerns, PyGpuArrayObject *output,
         #ifdef DEBUG_TIMING
         timer.start();
         #endif
-        // PMB:
-	#if CUDAVERSION > 10
-	   int ret_alg_cnt;
-	   cudnnConvolutionBwdDataAlgoPerf_t at;
-           #define CUDNN_CONVOLUTION_BWD_DATA_SPECIFY_WORKSPACE_LIMIT 2
-           err = cudnnGetConvolutionBackwardDataAlgorithm_v7(  
-             params->handle, APPLY_SPECIFIC(kerns), APPLY_SPECIFIC(output),
-             desc, APPLY_SPECIFIC(input),
-             CUDNN_CONVOLUTION_BWD_DATA_SPECIFY_WORKSPACE_LIMIT,&ret_alg_cnt, &at);
-	     algo=at.algo;
-	#else
+        // PMB / PMB-review: cuDNN 8 removed cudnnGetConvolutionBackwardDataAlgorithm.
+        // The _v7 replacement returns the algorithms sorted by expected speed,
+        // but ignores the workspace limit the old call enforced, so take the
+        // fastest one that succeeds and fits in maxfree. Keyed on the cuDNN
+        // version (not the CUDA version), so no -DCUDAVERSION flag is needed.
+#if CUDNN_MAJOR >= 8
+        {
+          cudnnConvolutionBwdDataAlgoPerf_t perf_results[CUDNN_CONVOLUTION_BWD_DATA_ALGO_COUNT];
+          int n_returned = 0;
+          err = cudnnGetConvolutionBackwardDataAlgorithm_v7(
+              params->handle, APPLY_SPECIFIC(kerns), APPLY_SPECIFIC(output),
+              desc, APPLY_SPECIFIC(input),
+              CUDNN_CONVOLUTION_BWD_DATA_ALGO_COUNT, &n_returned, perf_results);
+          if (err == CUDNN_STATUS_SUCCESS) {
+            algo = CUDNN_CONVOLUTION_BWD_DATA_ALGO_0;  // fallback: needs no workspace
+            for (int i = 0; i < n_returned; i++) {
+              if (perf_results[i].status == CUDNN_STATUS_SUCCESS &&
+                  perf_results[i].memory <= maxfree) {
+                algo = perf_results[i].algo;
+                break;
+              }
+            }
+          }
+        }
+#else
         err = cudnnGetConvolutionBackwardDataAlgorithm(  
           params->handle, APPLY_SPECIFIC(kerns), APPLY_SPECIFIC(output),
           desc, APPLY_SPECIFIC(input),

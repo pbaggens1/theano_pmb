@@ -1,8 +1,9 @@
 import warnings
 
+from importlib.metadata import PackageNotFoundError  # PMB-review: setuptools-free
+
 import numpy as np
-import pkg_resources
-from numpy.linalg.linalg import LinAlgError
+from numpy.linalg import LinAlgError  # PMB-review: public location, also NumPy 2
 
 import theano
 from theano import Op, config, tensor
@@ -32,7 +33,7 @@ try:
     from skcuda import cusolver
 
     cusolver_available = True
-except (ImportError, OSError, RuntimeError, pkg_resources.DistributionNotFound):
+except (ImportError, OSError, RuntimeError, PackageNotFoundError):
     pass
 
 cublas_available = False
@@ -40,7 +41,7 @@ try:
     from skcuda import cublas
 
     cublas_available = True
-except (ImportError, OSError, RuntimeError, pkg_resources.DistributionNotFound):
+except (ImportError, OSError, RuntimeError, PackageNotFoundError):
     pass
 
 if cusolver_available:

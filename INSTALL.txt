@@ -18,7 +18,7 @@ Python               3.9.16, 3.11.11
 Numpy                1.26.4
 cuda                 12.2
 pygpu                0.7.6
-pycuda               2022.1
+pycuda               2024.1
 skcuda (scikit-cuda) 0.5.3
 libcusolver          11.6.1.9
 libcusparse          12.3.1.170
@@ -38,7 +38,7 @@ directories pycuda, pygpu, skcuda.
 
 Any and all changes that I have made are marked with the capital letters "PMB",
 so they can be easily searched. Changes are made to .py as well as .c functions.
-This also applies to the few files I have copied from skcuda, pycuda, pygpu.
+This also applies to the few files I have copied from skcuda, pygpu.
 
 Send any questions to:   p.m.baggenstoss@ieee.org
 
@@ -140,8 +140,8 @@ d.  Make sure that the THEANO config variables are set to find
     magma.library_path=/home/paul.baggenstoss/software/magma-2.5.2/lib
     magma.include_path=/home/paul.baggenstoss/software/magma-2.5.2/include
 
-6. Update scikit-cuda (skcuda), pycuda, pygpu.  This is done simply be overwriting
-  the files with the ones in the sub-directories skcuda, pycuda, pygpu.
+6. Update scikit-cuda (skcuda), pygpu.  This is done simply be overwriting
+  the files with the ones in the sub-directories skcuda, pygpu.
   There are fixes that are needed to operate with latest Numpy.
   Note that an extra file pbgpu.py is in skcuda, which allows "import skcuda.pbgpu"
 

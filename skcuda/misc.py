@@ -42,7 +42,6 @@ except (ImportError, OSError):
 
 try:
     from . import magma
-    print('PMB: Imported MAGMA in skcuda.misc')
     _has_magma = True
 except (ImportError, OSError):
     _has_magma = False

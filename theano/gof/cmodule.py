@@ -3,7 +3,6 @@ Generate and compile C modules for Python.
 
 """
 import atexit
-import distutils.sysconfig
 import logging
 import os
 import pickle
@@ -19,7 +18,45 @@ import time
 import warnings
 from io import BytesIO, StringIO
 
-import numpy.distutils
+import numpy as np
+import sysconfig as _stdlib_sysconfig
+
+
+class _PySysconfig:
+    """Replacement for the parts of distutils.sysconfig that Theano uses.
+
+    distutils was removed from the standard library in Python 3.12, and
+    numpy.distutils with it. The stdlib ``sysconfig`` module provides the
+    same information on all supported Python versions.
+    """
+
+    get_config_var = staticmethod(_stdlib_sysconfig.get_config_var)
+    get_python_version = staticmethod(_stdlib_sysconfig.get_python_version)
+    get_config_h_filename = staticmethod(_stdlib_sysconfig.get_config_h_filename)
+
+    # Like distutils, resolve headers and the standard library against the
+    # base Python installation, not against an active virtualenv.
+    _base_vars = {
+        "base": sys.base_prefix,
+        "platbase": sys.base_exec_prefix,
+        "installed_base": sys.base_prefix,
+        "installed_platbase": sys.base_exec_prefix,
+    }
+
+    @staticmethod
+    def get_python_inc(plat_specific=False):
+        paths = _stdlib_sysconfig.get_paths(vars=_PySysconfig._base_vars)
+        return paths["platinclude" if plat_specific else "include"]
+
+    @staticmethod
+    def get_python_lib(plat_specific=0, standard_lib=0):
+        if standard_lib:
+            paths = _stdlib_sysconfig.get_paths(vars=_PySysconfig._base_vars)
+            return paths["platstdlib" if plat_specific else "stdlib"]
+        return _stdlib_sysconfig.get_paths()["platlib" if plat_specific else "purelib"]
+
+
+_pysysconfig = _PySysconfig()
 
 import theano
 from theano import config
@@ -239,9 +276,9 @@ class DynamicModule:
 
 def _get_ext_suffix():
     """Get the suffix for compiled extensions"""
-    dist_suffix = distutils.sysconfig.get_config_var("EXT_SUFFIX")
+    dist_suffix = _pysysconfig.get_config_var("EXT_SUFFIX")
     if dist_suffix is None:
-        dist_suffix = distutils.sysconfig.get_config_var("SO")
+        dist_suffix = _pysysconfig.get_config_var("SO")
     return dist_suffix
 
 
@@ -1645,9 +1682,9 @@ def get_gcc_shared_library_arg():
 
 
 def std_include_dirs():
-    numpy_inc_dirs = numpy.distutils.misc_util.get_numpy_include_dirs()
-    py_inc = distutils.sysconfig.get_python_inc()
-    py_plat_spec_inc = distutils.sysconfig.get_python_inc(plat_specific=True)
+    numpy_inc_dirs = [np.get_include()]
+    py_inc = _pysysconfig.get_python_inc()
+    py_plat_spec_inc = _pysysconfig.get_python_inc(plat_specific=True)
     python_inc_dirs = (
         [py_inc] if py_inc == py_plat_spec_inc else [py_inc, py_plat_spec_inc]
     )
@@ -1660,12 +1697,12 @@ def std_lib_dirs_and_libs():
     # this method is called many times.
     if std_lib_dirs_and_libs.data is not None:
         return std_lib_dirs_and_libs.data
-    python_inc = distutils.sysconfig.get_python_inc()
+    python_inc = _pysysconfig.get_python_inc()
     if sys.platform == "win32":
         # Obtain the library name from the Python version instead of the
         # installation directory, in case the user defined a custom
         # installation directory.
-        python_version = distutils.sysconfig.get_python_version()
+        python_version = _pysysconfig.get_python_version()
         libname = "python" + python_version.replace(".", "")
         # Also add directory containing the Python library to the library
         # directories.
@@ -1736,7 +1773,7 @@ def std_lib_dirs_and_libs():
 
             # get the name of the python library (shared object)
 
-            libname = distutils.sysconfig.get_config_var("LDLIBRARY")
+            libname = _pysysconfig.get_config_var("LDLIBRARY")
 
             if libname.startswith("lib"):
                 libname = libname[3:]
@@ -1747,7 +1784,7 @@ def std_lib_dirs_and_libs():
             elif libname.endswith(".a"):
                 libname = libname[:-2]
 
-            libdir = distutils.sysconfig.get_config_var("LIBDIR")
+            libdir = _pysysconfig.get_config_var("LIBDIR")
 
         std_lib_dirs_and_libs.data = [libname], [libdir]
 
@@ -1755,7 +1792,7 @@ def std_lib_dirs_and_libs():
     # explicitly where it is located this returns
     # somepath/lib/python2.x
 
-    python_lib = distutils.sysconfig.get_python_lib(plat_specific=1, standard_lib=1)
+    python_lib = _pysysconfig.get_python_lib(plat_specific=1, standard_lib=1)
     python_lib = os.path.dirname(python_lib)
     if python_lib not in std_lib_dirs_and_libs.data[1]:
         std_lib_dirs_and_libs.data[1].append(python_lib)
@@ -2307,7 +2344,7 @@ class GCC_compiler(Compiler):
             # The following nullifies that redefinition, if it is found.
             python_version = sys.version_info[:3]
             if (3,) <= python_version < (3, 7, 3):
-                config_h_filename = distutils.sysconfig.get_config_h_filename()
+                config_h_filename = _pysysconfig.get_config_h_filename()
                 try:
                     with open(config_h_filename) as config_h:
                         if any(
@@ -2415,7 +2452,7 @@ class GCC_compiler(Compiler):
         lib_dirs = lib_dirs + std_lib_dirs()
 
         cppfilename = os.path.join(location, "mod.cpp")
-        with open(cppfilename, "w") as cppfile:
+        with open(cppfilename, "w", encoding="utf-8") as cppfile:  # PMB: added ", encoding="utf-8""
 
             _logger.debug(f"Writing module C++ code to {cppfilename}")
 
@@ -2427,7 +2464,7 @@ class GCC_compiler(Compiler):
         if platform.python_implementation() == "PyPy":
             suffix = "." + get_lib_extension()
 
-            dist_suffix = distutils.sysconfig.get_config_var("SO")
+            dist_suffix = _pysysconfig.get_config_var("SO")
             if dist_suffix is not None and dist_suffix != "":
                 suffix = dist_suffix
 
@@ -2482,7 +2519,7 @@ class GCC_compiler(Compiler):
 
         if status:
             tf = tempfile.NamedTemporaryFile(
-                mode="w", prefix="theano_compilation_error_", delete=False
+                mode="w", prefix="theano_compilation_error_", delete=False,  encoding="utf-8", # PMB added "encoding="utf-8","
             )
             # gcc put its messages to stderr, so we add ours now
             tf.write("===============================\n")
@@ -2494,7 +2531,7 @@ class GCC_compiler(Compiler):
             )
             tf.write(" ".join(cmd))
             # Print errors just below the command line.
-            tf.write(compile_stderr)
+            tf.write(compile_stderr) 
             tf.close()
             print("\nYou can find the C code in this temporary file: " + tf.name)
             not_found_libraries = re.findall('-l["."-_a-zA-Z0-9]*', compile_stderr)

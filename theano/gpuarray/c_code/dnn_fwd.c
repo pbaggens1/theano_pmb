@@ -320,18 +320,31 @@ APPLY_SPECIFIC(conv_fwd)(PyGpuArrayObject *input, PyGpuArrayObject *kerns,
         #ifdef DEBUG_TIMING
         timer.start();
         #endif
-        #if CUDAVERSION  > 10
-	   // PMB
-	   #define CUDNN_CONVOLUTION_FWD_SPECIFY_WORKSPACE_LIMIT 2
-	   int ret_alg_cnt;
-	   cudnnConvolutionFwdAlgoPerf_t ta;
-
-           err = cudnnGetConvolutionForwardAlgorithm_v7(
-             params->handle, APPLY_SPECIFIC(input), APPLY_SPECIFIC(kerns),
-             desc, APPLY_SPECIFIC(output),
-             CUDNN_CONVOLUTION_FWD_SPECIFY_WORKSPACE_LIMIT, &ret_alg_cnt, &ta);
-             algo=ta.algo;
-	#else
+        // PMB / PMB-review: cuDNN 8 removed cudnnGetConvolutionForwardAlgorithm.
+        // The _v7 replacement returns the algorithms sorted by expected speed,
+        // but ignores the workspace limit the old call enforced, so take the
+        // fastest one that succeeds and fits in maxfree. Keyed on the cuDNN
+        // version (not the CUDA version), so no -DCUDAVERSION flag is needed.
+#if CUDNN_MAJOR >= 8
+        {
+          cudnnConvolutionFwdAlgoPerf_t perf_results[CUDNN_CONVOLUTION_FWD_ALGO_COUNT];
+          int n_returned = 0;
+          err = cudnnGetConvolutionForwardAlgorithm_v7(
+              params->handle, APPLY_SPECIFIC(input), APPLY_SPECIFIC(kerns),
+              desc, APPLY_SPECIFIC(output),
+              CUDNN_CONVOLUTION_FWD_ALGO_COUNT, &n_returned, perf_results);
+          if (err == CUDNN_STATUS_SUCCESS) {
+            algo = CUDNN_CONVOLUTION_FWD_ALGO_IMPLICIT_GEMM;  // fallback: needs no workspace
+            for (int i = 0; i < n_returned; i++) {
+              if (perf_results[i].status == CUDNN_STATUS_SUCCESS &&
+                  perf_results[i].memory <= maxfree) {
+                algo = perf_results[i].algo;
+                break;
+              }
+            }
+          }
+        }
+#else
            err = cudnnGetConvolutionForwardAlgorithm(
              params->handle, APPLY_SPECIFIC(input), APPLY_SPECIFIC(kerns),
              desc, APPLY_SPECIFIC(output),
